@@ -1,0 +1,52 @@
+local API_KEY = "KL_r4xSCJIQaLKZuiwHQ2dK3BdzlaI1_p3l"
+local API_URL = "https://ef45c3fa-ea09-4195-8e80-e5f02c2b4b91-00-3372aycdhjqoi.picard.replit.dev/api/load/v23"
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+
+local function getHWID()
+    local hw = ""
+    pcall(function() hw = tostring(game:GetService("RbxAnalyticsService"):GetClientId()) end)
+    if hw ~= "" then return hw end
+    pcall(function()
+        if game.RbxAnalyticsService and game.RbxAnalyticsService.GetClientId then
+            hw = tostring(game.RbxAnalyticsService:GetClientId())
+        end
+    end)
+    if hw ~= "" then return hw end
+    local p = {}
+    pcall(function() if identifyexecutor then local n,v = identifyexecutor() table.insert(p,tostring(n or "unk")) table.insert(p,tostring(v or "0")) end end)
+    pcall(function() table.insert(p,tostring(game.PlaceId)) table.insert(p,tostring(Players.LocalPlayer.UserId)) end)
+    return #p > 0 and table.concat(p,"-") or "unknown"
+end
+
+local HWID = getHWID()
+local httpReq = (syn and syn.request) or (http and http.request) or http_request or request or (fluxus and fluxus.request)
+
+local function doRequest()
+    if httpReq then
+        local r = httpReq({Url=API_URL,Method="GET",Headers={["x-api-key"]=API_KEY,["x-hwid"]=HWID}})
+        if r and r.StatusCode == 200 then return r.Body end
+        if r then warn("[Loader] " .. tostring(r.Body or r.StatusCode)) end
+        return nil
+    end
+    local url = API_URL.."?key="..HttpService:UrlEncode(API_KEY).."&hwid="..HttpService:UrlEncode(HWID)
+    local body
+    pcall(function() body = game:HttpGet(url) end)
+    if body and #body > 100 and not body:find("Access denied") then return body end
+    if body and body:find("Access denied") then warn("[Loader] "..body) end
+    return nil
+end
+
+print("[Loader] Authenticating... (HWID: "..HWID:sub(1,12).."...)")
+local code
+for i = 1, 3 do
+    local ok, r = pcall(doRequest)
+    if ok and r then code = r break end
+    if not ok then warn("[Loader] "..tostring(r)) end
+    print("[Loader] Retry "..i.."/3...") task.wait(2)
+end
+if not code then warn("[Loader] Failed. Check key/network.") return end
+print("[Loader] Loaded "..#code.." bytes")
+local fn,err = loadstring(code)
+if fn then fn() else warn("[Loader] "..tostring(err)) end
